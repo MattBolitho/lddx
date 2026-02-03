@@ -10,13 +10,14 @@ enum PeFormat {
     Pe32Plus,
 }
 
-impl DynamicDependencyParser for PeDynamicDependencyParser {
-    fn parse_dependencies(
-        &self,
-        data: impl Read,
-    ) -> Result<Vec<DynamicDependency>, Box<dyn Error>> {
-        let mut reader = data;
+struct PeHeader {
+    format: PeFormat,
+    import_table_rva: u32,
+    import_table_size: u32,
+}
 
+impl PeHeader {
+    fn from_reader(mut reader: impl Read) -> Result<Self, Box<dyn Error>> {
         const SIGNATURE_OFFSET: u32 = 0x3C;
         reader.read_exact(&mut [0u8; SIGNATURE_OFFSET as usize])?;
         let signature_offset_bytes = &mut [0u8; 4];
@@ -69,9 +70,28 @@ impl DynamicDependencyParser for PeDynamicDependencyParser {
         reader.read_exact(&mut import_table_size_bytes)?;
         let import_table_size = u32::from_le_bytes(import_table_size_bytes);
 
-        println!("Number of RVA and Sizes: {}", number_of_rva_and_sizes);
-        println!("Import Table RVA: {}", import_table_rva);
-        println!("Import Table Size: {}", import_table_size);
+        let remaining_directories = number_of_rva_and_sizes - 2;
+        reader.read_exact(&mut vec![0u8; (remaining_directories * 8) as usize])?;
+
+        Ok(Self {
+            format,
+            import_table_rva,
+            import_table_size,
+        })
+    }
+}
+
+impl DynamicDependencyParser for PeDynamicDependencyParser {
+    fn parse_dependencies(
+        &self,
+        data: impl Read,
+    ) -> Result<Vec<DynamicDependency>, Box<dyn Error>> {
+        let mut reader = data;
+
+        let pe_header = PeHeader::from_reader(&mut reader)?;
+
+        println!("Import Table RVA: {}", pe_header.import_table_rva);
+        println!("Import Table Size: {}", pe_header.import_table_size);
 
         Ok(Default::default())
     }

@@ -1,0 +1,9 @@
+[package]
+name = "lddx"
+description = ""
+version = "0.1.0"
+edition = "2024"
+
+[[bin]]
+name = "lddx"
+path = "src/main.rs"

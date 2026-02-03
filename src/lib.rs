@@ -1,3 +1,5 @@
+pub mod pe;
+
 use std::{
     error::Error,
     io::Read,
